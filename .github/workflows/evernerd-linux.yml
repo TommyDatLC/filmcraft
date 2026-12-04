@@ -1,15 +1,13 @@
 name: Evernerd Linux x86_64
 on:
-  push:
-    branches: [evernerd-0.21.0]
-    paths:
-      - .github/workflows/evernerd-linux.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/evernerd-0.21.0'
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
