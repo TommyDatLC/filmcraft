@@ -1,0 +1,73 @@
+name: Evernerd Linux x86_64
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/evernerd-0.21.0'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      CRAFT_FONTS_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: storytold/craft-common-actions/actions/checkout-craft-fonts@00aadd0cb7ecfd9543dbb59dd4c4a3c1fff897d2
+        with:
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@00aadd0cb7ecfd9543dbb59dd4c4a3c1fff897d2
+      - name: Install the Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            pkg-config libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev \
+            libxcb1-dev libxcursor-dev libxrandr-dev libxi-dev libfontconfig1-dev \
+            libfreetype-dev libvulkan1 mesa-vulkan-drivers
+          rustup toolchain install 1.97.0 --profile minimal
+          rustup override set 1.97.0
+      - name: Build and package FilmCraft and its CLI
+        run: |
+          export CRAFT_FONTS_DIR="$GITHUB_WORKSPACE/craft-fonts"
+          export FILMCRAFT_BUILD_SHA="$GITHUB_SHA"
+          cargo build --locked --release -p filmcraft -p filmcraft-cli
+          bash packaging/linux/package.sh --skip-build --formats tar
+      - name: Verify the Linux release archive
+        run: |
+          set -euo pipefail
+          cd dist/release
+          package=filmcraft-0.21.0-linux-x86_64
+          test -f "$package.tar.gz"
+          mv "$package.tar.gz" "filmcraft-evernerd-0.21.0-linux-x86_64.tar.gz"
+          artifact=filmcraft-evernerd-0.21.0-linux-x86_64.tar.gz
+          tar -xzf "$artifact" -C "$RUNNER_TEMP"
+          root="$RUNNER_TEMP/$package"
+          for program in "$root/bin/filmcraft" "$root/bin/filmcraft-cli"; do
+            test -x "$program"
+            file "$program" | grep -F 'ELF 64-bit LSB'
+            ldd "$program" | tee "$RUNNER_TEMP/linked-libraries.txt"
+            if grep -Fq 'not found' "$RUNNER_TEMP/linked-libraries.txt"; then
+              exit 1
+            fi
+          done
+          test -f "$root/share/doc/filmcraft/LICENSE-MIT"
+          test -f "$root/share/doc/filmcraft/LICENSE-APACHE"
+          test -f "$root/share/doc/filmcraft/NOTICE"
+          timeout 20 "$root/bin/filmcraft" --version | grep -E '^FilmCraft 0\.21\.0($| )'
+          timeout 20 "$root/bin/filmcraft-cli" --version | grep -Fx 'filmcraft-cli 0.21.0'
+          timeout 20 "$root/bin/filmcraft-cli" --demo inspect sequence > "$RUNNER_TEMP/sequence.json"
+          python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); assert data["video"] and data["name"]' "$RUNNER_TEMP/sequence.json"
+          sha256sum "$artifact" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: filmcraft-evernerd-0.21.0-linux-x86_64
+          path: |
+            dist/release/filmcraft-evernerd-0.21.0-linux-x86_64.tar.gz
+            dist/release/SHA256SUMS.txt
+          compression-level: 0
+          if-no-files-found: error
