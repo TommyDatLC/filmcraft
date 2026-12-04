@@ -183,6 +183,11 @@ fn handle_ui_set(app: &mut FilmcraftApp, ctx: &egui::Context, p: &Value) -> Outc
     if let Some(q) = s("effectsSearch") {
         app.ui.effects_search = q.to_string();
     }
+    if let Some(q) = s("effectSearchQuery") {
+        app.ui.effect_search.query = q.chars().take(256).collect();
+        app.ui.effect_search.selected = 0;
+        app.ui.effect_search.message.clear();
+    }
     // Effect Controls keyframe selection (`[{clip, effect, param, mask?, time}]`), replaced;
     // references to missing keyframes are dropped by the panel
     if let Some(v) = p.get("keyframeSelection") {
@@ -507,11 +512,15 @@ pub fn handle(app: &mut FilmcraftApp, ctx: &egui::Context, req: &ControlRequest)
             let Some(id) = s("command").or(s("id")) else { return err("missing `command`") };
             let params = p.get("params").cloned().unwrap_or(json!({}));
             let invoke = if req.method == "engine.execute" { crate::menus::invoke_command } else { crate::menus::invoke };
-            // `engine.execute` never opens a parameter dialog (#1540); `ui.menu.invoke` is the menu
+            // Engine calls must skip dialogs while still recording the control origin.
+            let previous_origin = app.session.dev_log.control_origin;
+            let previous_engine_call = app.engine_call;
+            app.session.dev_log.control_origin = true;
             app.engine_call = req.method == "engine.execute";
-            let r = invoke(app, ctx, id, params);
-            app.engine_call = false;
-            match r {
+            let result = invoke(app, ctx, id, params);
+            app.engine_call = previous_engine_call;
+            app.session.dev_log.control_origin = previous_origin;
+            match result {
                 Ok(v) => ok(v),
                 Err(e) => err(e),
             }
