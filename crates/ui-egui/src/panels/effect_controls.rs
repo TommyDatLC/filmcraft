@@ -541,8 +541,10 @@ pub(crate) fn value_editor(
             let mut selected = *c as usize;
             fit_to_row(ui);
             let width = ui.available_width().min(130.0);
-            let combo =
-                craft_ui::ComboBox::from_id_salt(id).selected_text(opts.get(selected).map_or("", |s| crate::i18n::t(s))).width(width).show_ui(ui, |ui| {
+            let combo = crate::legacy_dropdown::Dropdown::from_id_salt(id)
+                .selected_text(opts.get(selected).map_or("", |s| crate::i18n::t(s)))
+                .width(width)
+                .show_ui(ui, |ui| {
                     for (index, label) in opts.iter().enumerate() {
                         if ui.selectable_value(&mut selected, index, crate::i18n::t(label)).changed() {
                             edit.value = Some(json!(index));
@@ -1707,7 +1709,7 @@ fn clip_parameter_value(
         let value = clip_color_value(app, ui, pd, color, id, target);
         return ValueEdit { value, ..ValueEdit::default() };
     }
-    let ClipParamTarget { clip, idx, mask, effect, key } = target;
+    let ClipParamTarget { clip, idx, mask, effect, .. } = target;
     let effect = effect.effect.as_str();
     if matches!(pd.kind, ParamKind::Path) {
         crate::panels::masks::path_value(app, ui, clip, idx, mask, actions);
@@ -1743,7 +1745,7 @@ fn clip_text_value(
             let w = 150.0_f32.min(vui.available_width()).max(40.0);
             let prefix = format!("effectControls.text.{}.{}.option", idx, pd.id);
             let combo = if pd.id == "font" {
-                craft_ui::ComboBox::from_id_salt(salt).selected_text(current).width(w).height(400.0).show_ui(vui, |ui| {
+                crate::legacy_dropdown::Dropdown::from_id_salt(salt).selected_text(current).width(w).height(400.0).show_ui(vui, |ui| {
                     for (f, _) in &fams {
                         let r = ui.selectable_label(f == current, f);
                         app.auto.add(&format!("{prefix}.{f}"), r.rect, f);
@@ -1764,7 +1766,7 @@ fn clip_text_value(
                         styles.push(extra);
                     }
                 }
-                craft_ui::ComboBox::from_id_salt(salt).selected_text(current).width(w).show_ui(vui, |ui| {
+                crate::legacy_dropdown::Dropdown::from_id_salt(salt).selected_text(current).width(w).show_ui(vui, |ui| {
                     for st in styles {
                         let r = ui.selectable_label(st == current, st);
                         app.auto.add(&format!("{prefix}.{st}"), r.rect, st);

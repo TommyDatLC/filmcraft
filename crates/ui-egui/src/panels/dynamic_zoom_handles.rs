@@ -104,7 +104,7 @@ pub(crate) fn controls(
                 _ => 0,
             };
             let labels = [tl!("Linear"), tl!("Ease In"), tl!("Ease Out"), tl!("Ease In-Out")];
-            let combo = craft_ui::ComboBox::from_id_salt(("dynamic-zoom-ease", clip.0))
+            let combo = crate::legacy_dropdown::Dropdown::from_id_salt(("dynamic-zoom-ease", clip.0))
                 .width(112.0)
                 .selected_text(labels.get(ease as usize).copied().unwrap_or(labels[0]))
                 .show_ui(&mut child, |ui| {
